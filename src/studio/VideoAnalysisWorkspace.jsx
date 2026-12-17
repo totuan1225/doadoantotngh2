@@ -39,7 +39,6 @@ export default function VideoAnalysisWorkspace({
   coachingError = '',
   coachingStatusMsg = '',
   onRegenerateCoaching,
-  onRefreshMatchSummary,
   onOpenSettings,
 }) {
   const playerRef = useRef(null)
@@ -51,8 +50,6 @@ export default function VideoAnalysisWorkspace({
   const [playbackRate, setPlaybackRate] = useState(1.0)
   const [rallyOnlyMode, setRallyOnlyMode] = useState(true)
   const [selectedTipId, setSelectedTipId] = useState(initialTipId || null)
-  const [coverageJobBusy, setCoverageJobBusy] = useState(false)
-  const [coverageJobMessage, setCoverageJobMessage] = useState('')
 
   // Real coach notes persisted in SQLite user_notes
   const [notes, setNotes] = useState([])
@@ -170,7 +167,7 @@ export default function VideoAnalysisWorkspace({
   const togglePlay = () => {
     const v = playerRef.current
     if (!v) return
-    if (v.paused) v.play().catch(() => {})
+    if (v.paused) v.play().catch(() => { })
     else v.pause()
   }
 
@@ -228,50 +225,6 @@ export default function VideoAnalysisWorkspace({
     }
   }
 
-  const runCoveragePass2 = async () => {
-    if (!videoId || coverageJobBusy) return
-    setCoverageJobBusy(true)
-    setCoverageJobMessage('Đang đưa các vùng cần rà vào hàng đợi Pass 2…')
-    try {
-      const result=await api.processCoverageGaps(videoId)
-      if (result.status==='already_covered') {
-        setCoverageJobMessage('Các vùng nghi vấn đã có dữ liệu Pass 2.')
-        await onRefreshMatchSummary?.(videoId)
-        setCoverageJobBusy(false)
-        return
-      }
-      setCoverageJobMessage(`Đã đưa ${result.windows || 0} vùng vào hàng đợi Pass 2 bổ sung.`)
-    } catch (error) {
-      setCoverageJobMessage(error?.message || 'Không thể chạy Pass 2 bổ sung.')
-      setCoverageJobBusy(false)
-    }
-  }
-
-  useEffect(() => {
-    if (!coverageJobBusy || !videoId || !onRefreshMatchSummary) return undefined
-    let cancelled=false
-    const poll=async () => {
-      try {
-        const summary=await onRefreshMatchSummary(videoId)
-        if (cancelled) return
-        const candidates=summary?.rally_coverage?.candidates || []
-        const pending=candidates.filter((candidate) => candidate.pass2_status !== 'processed').length
-        if (candidates.length===0 || pending===0) {
-          setCoverageJobMessage('Pass 2 bổ sung đã hoàn tất. Đang cập nhật thống kê…')
-          setCoverageJobBusy(false)
-        } else {
-          const ready=candidates.length-pending
-          setCoverageJobMessage(`Pass 2 bổ sung đang chạy: ${ready}/${candidates.length} vùng đã có dữ liệu.`)
-        }
-      } catch {
-        // A transient summary read should not cancel the background job.
-      }
-    }
-    const timer=window.setInterval(poll,5000)
-    poll()
-    return () => { cancelled=true; window.clearInterval(timer) }
-  }, [coverageJobBusy,videoId,onRefreshMatchSummary])
-
   const teamA = matchSummary?.teamA || { label: 'Đội A', players: [], score: null }
   const teamB = matchSummary?.teamB || { label: 'Đội B', players: [], score: null }
   const readyClips = clips.filter((c) => c.status === 'ready')
@@ -279,11 +232,6 @@ export default function VideoAnalysisWorkspace({
   const teamASharePct = teamA.score !== null && teamB.score !== null && teamATotalScore > 0
     ? Math.round((teamA.score * 100) / teamATotalScore)
     : 50
-  const coverageCandidates = matchSummary?.rallyCoverage?.candidates || []
-  const uncoveredNotProcessed = coverageCandidates.filter((candidate) => ['not_processed','partial'].includes(candidate.pass2_status)).length
-  const confirmedGapShots = Number(matchSummary?.metricQuality?.shots?.manual_confirmed_gap_shots || 0)
-  const reviewedCoverageRegions = Number(matchSummary?.rallyCoverage?.reviewed_candidate_count || 0)
-  const excludedCoverageRegions = Number(matchSummary?.rallyCoverage?.excluded_non_play_region_count || 0)
 
   const transportProps = {
     currentTime, duration: effectiveDuration, isPlaying, isMuted, playbackRate,
@@ -558,7 +506,7 @@ export default function VideoAnalysisWorkspace({
 
               <div className="studio-kpi-card">
                 <div className="studio-kpi-head">
-                  <span className="studio-kpi-label">Cú đánh ước tính</span>
+                  <span className="studio-kpi-label">Tổng cú đánh</span>
                   <span className="material-symbols-outlined" style={{ color: 'var(--st-secondary)' }}>timer</span>
                 </div>
                 <div className="studio-kpi-value-row">
@@ -566,26 +514,8 @@ export default function VideoAnalysisWorkspace({
                   <span className="studio-mono" style={{ fontSize: 12, color: 'var(--st-secondary)' }}>cú</span>
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--st-text-dim)' }}>
-                  {matchSummary?.avgShotsPerRally != null
-                    ? confirmedGapShots
-                      ? `Có ${confirmedGapShots} cú xác nhận ngoài pha · TB ${Number(matchSummary.avgShotsPerRally).toFixed(1)} cú/pha`
-                      : `Trong ${matchSummary?.totalRallies ?? 0} pha đã nhận diện · TB ${Number(matchSummary.avgShotsPerRally).toFixed(1)} cú/pha`
-                    : 'Chưa xác định đủ cú chạm bóng'}
-                  {Number(matchSummary?.rallyCoverage?.candidate_count || 0) > 0
-                    ? reviewedCoverageRegions
-                      ? ` · Đã phân loại ${reviewedCoverageRegions} vùng, loại ${excludedCoverageRegions} vùng nghỉ/chuẩn bị`
-                      : ` · Còn ${matchSummary.rallyCoverage.candidate_count} vùng hoạt động ngoài pha cần rà${uncoveredNotProcessed ? `, ${uncoveredNotProcessed} vùng chưa chạy Pass 2` : ''}`
-                    : ' · Chưa xác minh là tổng cú đánh toàn video'}
+                  {matchSummary?.avgShotsPerRally != null ? `TB ${Number(matchSummary.avgShotsPerRally).toFixed(1)} cú/pha` : 'Chưa xác định đủ cú chạm bóng'}
                 </div>
-                {uncoveredNotProcessed > 0 && (
-                  <div style={{ marginTop: 7 }}>
-                    <button type="button" className="studio-btn-secondary is-accent-cyan" disabled={coverageJobBusy}
-                      onClick={runCoveragePass2}>
-                      {coverageJobBusy ? 'Đang chạy Pass 2 bổ sung…' : `Phân tích bổ sung ${uncoveredNotProcessed} vùng`}
-                    </button>
-                    {coverageJobMessage && <div style={{ marginTop: 5, fontSize: 11, color: 'var(--st-secondary)' }}>{coverageJobMessage}</div>}
-                  </div>
-                )}
               </div>
 
               <div className="studio-kpi-card">
@@ -627,12 +557,11 @@ export default function VideoAnalysisWorkspace({
               <strong>Số pha thắng có bằng chứng</strong>
               <div style={{ color: 'var(--st-text-dim)' }}>
                 Xác định {matchSummary?.determinedRallies ?? 0} / {matchSummary?.totalRallies ?? segments.length} pha.
-                {' '}Đây là số pha thắng, không phải điểm trận đấu.
+                {' '}Đây là thống kê pha thắng, chưa phải điểm số trận đấu.
               </div>
             </div>
 
-            <div className="studio-kpi-label" style={{ marginTop: 2 }}>SỐ PHA THẮNG ĐƯỢC AI XÁC ĐỊNH</div>
-            {/* Rally wins are evidence counts, kept separate from the rules-based score above. */}
+            {/* TEAM A vs TEAM B SCOREBOARD */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="studio-team-pill-row is-a">
                 <div>
@@ -661,7 +590,7 @@ export default function VideoAnalysisWorkspace({
 
             <div className="studio-subcard" style={{ background: 'var(--st-surface-lowest)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>
-                <span style={{ color: 'var(--st-text-dim)' }}>Tỷ lệ pha thắng đã xác định</span>
+                <span style={{ color: 'var(--st-text-dim)' }}>Tỷ lệ trong {matchSummary?.determinedRallies ?? 0} pha xác định</span>
                 <span style={{ color: 'var(--st-primary)' }} className="studio-num">
                   {teamATotalScore > 0 ? `${teamASharePct}% / ${100 - teamASharePct}%` : 'Chưa xác định'}
                 </span>
