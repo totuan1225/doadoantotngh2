@@ -1,0 +1,19 @@
+# Dependencies and generated frontend output
+node_modules/
+dist/
+coverage/
+vite
+pickleball-rally-frontend@*
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
