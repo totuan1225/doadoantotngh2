@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { api } from './api.js'
+import './auth-screen.css'
 
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('login')
@@ -8,15 +9,16 @@ export default function AuthScreen({ onAuthenticated }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const isRegister = mode === 'register'
 
   async function submit(event) {
     event.preventDefault()
     setBusy(true)
     setError('')
     try {
-      const user = mode === 'login'
-        ? await api.login({ email, password })
-        : await api.register({ name, email, password })
+      const user = isRegister
+        ? await api.register({ name, email, password })
+        : await api.login({ email, password })
       onAuthenticated(user)
     } catch (err) {
       setError(err?.message || 'Không thể xác thực tài khoản.')
@@ -25,59 +27,87 @@ export default function AuthScreen({ onAuthenticated }) {
     }
   }
 
+  function changeMode() {
+    setError('')
+    setMode(isRegister ? 'login' : 'register')
+  }
+
   return (
-    <main style={styles.page}>
-      <form onSubmit={submit} style={styles.card}>
-        <div style={styles.mark}>PI</div>
-        <p style={styles.eyebrow}>PICKLEIQ · VIDEO ANALYSIS</p>
-        <h1 style={styles.title}>{mode === 'login' ? 'Chào mừng trở lại' : 'Tạo tài khoản'}</h1>
-        <p style={styles.subtitle}>Đăng nhập để xem và phân tích video của bạn.</p>
-        {mode === 'register' && (
-          <label style={styles.label}>
-            Họ tên
-            <input autoComplete="name" required maxLength={120} value={name}
-              onChange={(event) => setName(event.target.value)} style={styles.input} />
-          </label>
-        )}
-        <label style={styles.label}>
-          Email
-          <input type="email" autoComplete="email" required maxLength={255} value={email}
-            onChange={(event) => setEmail(event.target.value)} style={styles.input} />
-        </label>
-        <label style={styles.label}>
-          Mật khẩu
-          <input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            required minLength={mode === 'login' ? 1 : 10} maxLength={128} value={password}
-            onChange={(event) => setPassword(event.target.value)} style={styles.input} />
-          {mode === 'register' && <small style={styles.hint}>Ít nhất 10 ký tự.</small>}
-        </label>
-        {error && <div role="alert" style={styles.error}>{error}</div>}
-        <button disabled={busy} type="submit" style={styles.submit}>
-          {busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
-        </button>
-        <p style={styles.switch}>
-          {mode === 'login' ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}{' '}
-          <button type="button" style={styles.link} onClick={() => { setError(''); setMode(mode === 'login' ? 'register' : 'login') }}>
-            {mode === 'login' ? 'Đăng ký' : 'Đăng nhập'}
-          </button>
-        </p>
-      </form>
+    <main className="auth-screen">
+      <div className="auth-frame">
+        <p className="auth-caption">PICKLEIQ <span>·</span> PHÂN TÍCH TỪNG PHA BÓNG</p>
+        <div className="auth-backdrop">
+          <section className="auth-card" data-mode={mode}>
+            <div className="auth-welcome" aria-hidden="true">
+              <div className="auth-brand"><span className="auth-brand-mark">••</span> PickleIQ</div>
+              <div className="auth-welcome-copy">
+                <h2>{isRegister ? 'HELLO, PLAYER' : 'WELCOME BACK'}</h2>
+                <p className="auth-eyebrow">{isRegister ? 'YOUR GAME, READY TO GROW' : 'YOUR TEAM’S WEEK, IN ONE PLACE'}</p>
+                <p className="auth-welcome-description">
+                  Hiểu rõ từng pha bóng và theo dõi hành trình tiến bộ của bạn.
+                </p>
+              </div>
+              <span className="auth-orb auth-orb-main" />
+              <span className="auth-orb auth-orb-corner" />
+              <span className="auth-orb auth-orb-small" />
+              <svg className="auth-ball-arc" viewBox="0 0 240 90" aria-hidden="true">
+                <path className="auth-arc-line" d="M4 76 C56 12 165 8 232 62" />
+                <g className="auth-rally-ball">
+                  <circle r="8" />
+                  <circle cx="-3" cy="-2" r="1.2" />
+                  <circle cx="3" cy="-2.5" r="1.2" />
+                  <circle cx="1" cy="3" r="1.2" />
+                  <animateMotion dur="3.8s" repeatCount="indefinite"
+                    path="M4 76 C56 12 165 8 232 62 C165 8 56 12 4 76" />
+                </g>
+              </svg>
+            </div>
+
+            <form className="auth-form" onSubmit={submit}>
+              {isRegister && (
+                <div className="auth-step"><span>01</span> TẠO TÀI KHOẢN</div>
+              )}
+              <h1>{isRegister ? 'Tạo hồ sơ người chơi' : 'Đăng nhập'}</h1>
+              <p className="auth-form-intro">
+                {isRegister
+                  ? 'Theo dõi tiến bộ và lưu lại từng trận đấu.'
+                  : 'Dùng email để tiếp tục vào PickleIQ.'}
+              </p>
+
+              {isRegister && (
+                <label className="auth-field">
+                  <span>Họ và tên</span>
+                  <input autoComplete="name" required maxLength={120} value={name}
+                    onChange={(event) => setName(event.target.value)} />
+                </label>
+              )}
+              <label className="auth-field">
+                <span>Email</span>
+                <input type="email" autoComplete="email" required maxLength={255} value={email}
+                  onChange={(event) => setEmail(event.target.value)} />
+              </label>
+              <label className="auth-field">
+                <span>Mật khẩu</span>
+                <input type="password" autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  required minLength={isRegister ? 10 : 1} maxLength={128} value={password}
+                  onChange={(event) => setPassword(event.target.value)} />
+                {isRegister && <small>Ít nhất 10 ký tự.</small>}
+              </label>
+
+              {error && <div className="auth-error" role="alert">{error}</div>}
+              <button disabled={busy} type="submit" className="auth-submit">
+                <span>{busy ? 'Đang xử lý…' : isRegister ? 'Bắt đầu với PickleIQ' : 'Đăng nhập'}</span>
+              </button>
+              <p className="auth-switch">
+                {isRegister ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}{' '}
+                <button type="button" onClick={changeMode}>
+                  {isRegister ? 'Đăng nhập' : 'Tạo tài khoản'}
+                </button>
+              </p>
+            </form>
+          </section>
+        </div>
+      </div>
     </main>
   )
-}
-
-const styles = {
-  page: { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#0f131c', color: '#edf2e8', fontFamily: 'Inter, system-ui, sans-serif' },
-  card: { width: 'min(100%, 430px)', padding: 36, border: '1px solid #303a32', borderRadius: 20, background: '#171d19', boxShadow: '0 24px 70px #0007' },
-  mark: { width: 42, height: 42, display: 'grid', placeItems: 'center', borderRadius: 12, background: '#ccff80', color: '#233512', fontWeight: 900 },
-  eyebrow: { margin: '24px 0 8px', color: '#a7c17c', fontSize: 11, letterSpacing: '0.14em', fontWeight: 700 },
-  title: { margin: 0, fontSize: 28, letterSpacing: '-0.03em' },
-  subtitle: { margin: '8px 0 24px', color: '#a8b1a5', fontSize: 14 },
-  label: { display: 'grid', gap: 7, marginTop: 16, color: '#d8e0d3', fontSize: 13, fontWeight: 600 },
-  input: { width: '100%', boxSizing: 'border-box', padding: '12px 13px', border: '1px solid #414b43', borderRadius: 10, background: '#0f1411', color: '#edf2e8', fontSize: 15, outlineColor: '#ccff80' },
-  hint: { color: '#98a397', fontWeight: 400 },
-  error: { marginTop: 16, padding: '10px 12px', borderRadius: 9, background: '#402522', color: '#ffb9ad', fontSize: 13 },
-  submit: { width: '100%', marginTop: 22, padding: 13, border: 0, borderRadius: 10, background: '#ccff80', color: '#213600', fontSize: 15, fontWeight: 800, cursor: 'pointer' },
-  switch: { margin: '20px 0 0', textAlign: 'center', color: '#a8b1a5', fontSize: 13 },
-  link: { border: 0, background: 'none', color: '#ccff80', cursor: 'pointer', font: 'inherit', fontWeight: 700 },
 }
