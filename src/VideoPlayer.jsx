@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react'
-import { api } from './api.js'
+import { api, authenticatedVideoUrl } from './api.js'
 import { drawBall, drawPlayers, ensureChunks, entryAt, layoutCanvas, newCache } from './overlayDraw.js'
 
 // Renders the ORIGINAL video with all annotation drawn from stored metadata
@@ -15,9 +15,21 @@ const VideoPlayer = forwardRef(function VideoPlayer(
   const lastBoxRef = useRef('')
   const [isFs, setIsFs] = useState(false)
   const [showVideo, setShowVideo] = useState(true)
+  const [streamUrl, setStreamUrl] = useState(null)
   const [showBall, setShowBall] = useState(true)
   const cacheRef = useRef({}) // source -> { fetched:Set(chunk), byFrame:Map }
   const stateRef = useRef({ frame: 0, overlaySource, courtLines })
+  useEffect(() => {
+    let active = true
+    let objectUrl
+    setStreamUrl(null)
+    authenticatedVideoUrl(api.streamUrl(videoId)).then((url) => {
+      objectUrl = url
+      if (active) setStreamUrl(url)
+      else URL.revokeObjectURL(url)
+    }).catch((error) => console.error('Could not load video stream', error))
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [videoId])
   stateRef.current.overlaySource = overlaySource
   stateRef.current.courtLines = courtLines
   stateRef.current.exclusionZones = meta.exclusion_zones
@@ -215,7 +227,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
   return (
     <div ref={wrapRef}
          className={`videowrap${clickMode ? ' clickable' : ''}${showVideo ? '' : ' novideo'}`}>
-      <video ref={videoRef} src={api.streamUrl(videoId)} controls
+      <video ref={videoRef} src={streamUrl || undefined} controls
              controlsList="nofullscreen" preload="metadata" />
       <canvas ref={canvasRef} onClick={handleClick} />
       <div className="vpbtns">

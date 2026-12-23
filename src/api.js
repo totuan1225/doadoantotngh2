@@ -20,11 +20,29 @@ const authFetch = (input, init = {}) => {
   })
 }
 const j = async (r) => {
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText)
+  if (!r.ok) {
+    const detail = (await r.json().catch(() => null))?.detail
+    const errors = Array.isArray(detail) ? detail : [detail]
+    const messages = errors.map((error) => {
+      if (typeof error === 'string') return error
+      const field = error?.loc?.at(-1)
+      if (field === 'password' && error.type === 'string_too_short') {
+        return `Mật khẩu cần ít nhất ${error.ctx.min_length} ký tự.`
+      }
+      if (typeof error?.msg === 'string') return field ? `${field}: ${error.msg}` : error.msg
+    })
+    throw new Error(messages.filter(Boolean).join(' ') || r.statusText || `HTTP ${r.status}`)
+  }
   return r.json()
 }
 
 export const requestJson = (path, options) => authFetch(path, options).then(j)
+
+export async function authenticatedVideoUrl(path) {
+  const response = await authFetch(path)
+  if (!response.ok) throw new Error(`Video request failed (${response.status})`)
+  return URL.createObjectURL(await response.blob())
+}
 
 export const api = {
   register: async (body) => { const r = await authFetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const data = await j(r); authToken.set(data.access_token); return data.user },

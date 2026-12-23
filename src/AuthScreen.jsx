@@ -194,6 +194,10 @@ export default function AuthScreen({ onAuthenticated }) {
   async function submit(event, submitMode) {
     event.preventDefault()
     if (isAnimating || busy) return
+    if (submitMode === 'register' && Array.from(password).length < 10) {
+      setError('Mật khẩu cần ít nhất 10 ký tự.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -327,7 +331,7 @@ export default function AuthScreen({ onAuthenticated }) {
                         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                       </svg>
                       <div className="soft-field-body">
-                        <span className="soft-field-label">Mật khẩu</span>
+                        <span className="soft-field-label">Mật khẩu (ít nhất 10 ký tự)</span>
                         <input
                           type={showRegPw ? 'text' : 'password'}
                           autoComplete="new-password"
